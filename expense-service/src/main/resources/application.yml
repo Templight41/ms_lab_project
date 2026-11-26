@@ -1,0 +1,16 @@
+server:
+  port: 8083
+spring:
+  application:
+    name: expense-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/expenses_db}
+    username: ${SPRING_DATASOURCE_USERNAME:app}
+    password: ${SPRING_DATASOURCE_PASSWORD:app}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+services:
+  user-url: ${SERVICES_USER_URL:http://localhost:8081}
+  group-url: ${SERVICES_GROUP_URL:http://localhost:8082}

@@ -1,0 +1,61 @@
+x-db: &db
+  image: postgres:16
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U app"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+
+services:
+  users-db:
+    <<: *db
+    environment: { POSTGRES_DB: users_db, POSTGRES_USER: app, POSTGRES_PASSWORD: app }
+  groups-db:
+    <<: *db
+    environment: { POSTGRES_DB: groups_db, POSTGRES_USER: app, POSTGRES_PASSWORD: app }
+  expenses-db:
+    <<: *db
+    environment: { POSTGRES_DB: expenses_db, POSTGRES_USER: app, POSTGRES_PASSWORD: app }
+
+  user-service:
+    build: ./user-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://users-db:5432/users_db
+      SPRING_DATASOURCE_USERNAME: app
+      SPRING_DATASOURCE_PASSWORD: app
+    depends_on:
+      users-db: { condition: service_healthy }
+
+  group-service:
+    build: ./group-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://groups-db:5432/groups_db
+      SPRING_DATASOURCE_USERNAME: app
+      SPRING_DATASOURCE_PASSWORD: app
+      SERVICES_USER_URL: http://user-service:8081
+    depends_on:
+      groups-db: { condition: service_healthy }
+      user-service: { condition: service_started }
+
+  expense-service:
+    build: ./expense-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://expenses-db:5432/expenses_db
+      SPRING_DATASOURCE_USERNAME: app
+      SPRING_DATASOURCE_PASSWORD: app
+      SERVICES_USER_URL: http://user-service:8081
+      SERVICES_GROUP_URL: http://group-service:8082
+    depends_on:
+      expenses-db: { condition: service_healthy }
+      user-service: { condition: service_started }
+      group-service: { condition: service_started }
+
+  web:
+    image: nginx:alpine
+    volumes: ["./web:/usr/share/nginx/html:ro"]
+
+  gateway:
+    image: nginx:alpine
+    volumes: ["./gateway/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["80:80"]
+    depends_on: [user-service, group-service, expense-service, web]
